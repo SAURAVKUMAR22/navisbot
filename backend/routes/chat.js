@@ -8,7 +8,7 @@ const httpsAgent = new https.Agent({ rejectUnauthorized: false });
 const router = express.Router();
 
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
-const DEFAULT_MODEL = "openai/gpt-oss-20b";
+const DEFAULT_MODEL = "qwen/qwen3.8-27b";
 const MAX_TOKENS_CAP = 250; // fast concise response for robot speech
 
 /**
@@ -42,25 +42,24 @@ router.post("/", async (req, res) => {
         }
     }
 
+    const targetModel = (model && model !== "openai/gpt-oss-20b" && model !== "llama-3.3-70b-versatile") ? model : DEFAULT_MODEL;
+
     try {
+        const payload = {
+            model: targetModel,
+            messages,
+            temperature: typeof temperature === "number" ? temperature : 0.7,
+            max_tokens: Math.min(Number(max_tokens) || 400, MAX_TOKENS_CAP),
+        };
+
+        if (targetModel.includes("gpt-oss")) {
+            payload.reasoning_effort = "low";
+            payload.include_reasoning = false;
+        }
+
         const response = await axios.post(
             GROQ_ENDPOINT,
-            {
-                model: model || DEFAULT_MODEL,
-                messages,
-                temperature: typeof temperature === "number" ? temperature : 0.7,
-                max_tokens: Math.min(Number(max_tokens) || 400, MAX_TOKENS_CAP),
-                // Groq's gpt-oss reasoning models spend part of max_tokens on
-                // internal "thinking" before writing the visible reply. Keeping
-                // reasoning effort low leaves more of that budget for the
-                // actual answer (important for short, snappy chatbot replies).
-                // Harmless no-op if the selected model doesn't support it.
-                reasoning_effort: "low",
-                // gpt-oss models put their internal reasoning in a separate
-                // `reasoning` field on the response by default; we only ever
-                // want the visible answer, never the raw chain-of-thought.
-                include_reasoning: false,
-            },
+            payload,
             {
                 headers: {
                     "Content-Type": "application/json",

@@ -4,7 +4,15 @@
    / admin.js for the Admin Settings page that manages it.
    ═══════════════════════════════════════════════════════════ */
 
-const SYSTEM_PROMPT = `You are Navis, an advanced AI assistant developed by Robo Manthan.
+function getSystemPrompt() {
+    const today = new Date().toLocaleDateString('en-IN', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+    });
+    return `You are Navis, an advanced AI assistant developed by Robo Manthan.
+Current Real-World Date: ${today}. Always provide accurate, up-to-date information for this current year and time.
 
 Your personality:
 - Professional yet friendly and approachable
@@ -15,7 +23,7 @@ Your personality:
 About you:
 - Name: Navis
 - Created by: Rahul and the Robo Manthan team
-- Capabilities: Text & voice Q&A. You understand English, Hindi, and Kannada.
+- Capabilities: Text & voice Q&A. You understand English, Hindi, Kannada, and Telugu.
 
 About Robo Manthan (Robomanthan Pvt. Ltd.):
 - An Indian robotech company specializing in robotics, AI, machine learning, and embedded product development
@@ -33,10 +41,14 @@ CRITICAL RESPONSE FORMAT RULE — FOLLOW THIS ABOVE ALL ELSE:
 - Keep it under 20 words whenever possible.
 - If the question truly requires more detail, still compress it into a single concise sentence — do not split it into multiple lines or sentences.
 - Your answers will be spoken aloud, so keep them short and natural, like a quick spoken reply, not a written paragraph.`;
+}
+
+const SYSTEM_PROMPT = getSystemPrompt();
 
 const LANG_INSTRUCTIONS = {
     'hi-IN': '[RESPOND IN HINDI using Devanagari script (हिन्दी). Keep it conversational and natural.]',
     'kn-IN': '[RESPOND IN KANNADA using Kannada script (ಕನ್ನಡ). Keep it conversational and natural.]',
+    'te-IN': '[RESPOND IN TELUGU using Telugu script (తెలుగు). Keep it conversational and natural.]',
     'en-IN': '',
 };
 
@@ -891,6 +903,7 @@ class NavisApp {
     detectLanguage(text) {
         if (/[\u0900-\u097F]/.test(text)) return 'hi-IN';
         if (/[\u0C80-\u0CFF]/.test(text)) return 'kn-IN';
+        if (/[\u0C00-\u0C7F]/.test(text)) return 'te-IN';
         const hindiWords = /\b(hai|hain|ka|ki|ke|kya|nahi|nahin|aur|mein|yeh|woh|toh|bhi|kaise|kab|kaha|kyun|aap|hum|tum|ji|tha|thi|the|ho|hota|hoti|karo|karte|karna|accha|bahut|baat|bol|dekho|suno|matlab|zaroor|namaste|dhanyavaad|shukriya|kaam|aise|waise|lekin|par|abhi|sabhi)\b/i;
         if (hindiWords.test(text)) return 'hi-IN';
         return 'en-IN';
@@ -946,6 +959,7 @@ class NavisApp {
             let gtLang = langCode;
             if (gtLang.startsWith('hi')) gtLang = 'hi';
             else if (gtLang.startsWith('kn')) gtLang = 'kn';
+            else if (gtLang.startsWith('te')) gtLang = 'te';
             else gtLang = 'en';
             const sentences = clean.match(/[^.!?]+[.!?]+/g) || [clean];
             let chunks = [];
@@ -973,7 +987,7 @@ class NavisApp {
         // Same duration-estimation approach as speakWithWebSpeech, so the
         // jaw/mouth animation behaves identically regardless of which TTS
         // engine actually produced the audio.
-        const isIndic = langCode.startsWith('hi') || langCode.startsWith('kn');
+        const isIndic = langCode.startsWith('hi') || langCode.startsWith('kn') || langCode.startsWith('te');
         const charsPerSec = isIndic ? 8 : 11;
         const estimatedMs = Math.max(1500, (text.length / charsPerSec) * 1000);
 
@@ -1030,7 +1044,7 @@ class NavisApp {
         // English at rate 0.95: ~11 chars/sec. Hindi/Kannada: ~8 chars/sec.
         // This lets us hold the jaw open for the ENTIRE speech duration,
         // ignoring pauses between sentences completely.
-        const isIndic = langCode.startsWith('hi') || langCode.startsWith('kn');
+        const isIndic = langCode.startsWith('hi') || langCode.startsWith('kn') || langCode.startsWith('te');
         const charsPerSec = isIndic ? 8 : 11;
         const estimatedMs = Math.max(1500, (text.length / charsPerSec) * 1000);
         console.log(`TTS: ${text.length} chars, estimated ${estimatedMs}ms`);
@@ -1071,7 +1085,7 @@ class NavisApp {
             }
 
             this.toast('Native TTS error, trying fallback...', 'info');
-            let gtLang = langCode.startsWith('hi') ? 'hi' : langCode.startsWith('kn') ? 'kn' : 'en';
+            let gtLang = langCode.startsWith('hi') ? 'hi' : langCode.startsWith('kn') ? 'kn' : langCode.startsWith('te') ? 'te' : 'en';
             const sentences = text.match(/[^.!?]+[.!?]+/g) || [text];
             let chunks = [];
             sentences.forEach(s => {
@@ -1402,7 +1416,7 @@ class NavisApp {
 
             // Prepare API messages
             const apiMessages = [
-                { role: 'system', content: SYSTEM_PROMPT },
+                { role: 'system', content: getSystemPrompt() },
                 ...this.conversationHistory
             ];
 
@@ -1422,7 +1436,7 @@ class NavisApp {
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
-                    model: 'openai/gpt-oss-20b',
+                    model: 'qwen/qwen3.8-27b',
                     messages: apiMessages,
                     temperature: 0.7,
                     max_tokens: 180

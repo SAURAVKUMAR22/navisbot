@@ -16,7 +16,7 @@ Navis is a powerful, multi-lingual AI assistant developed by **Robo Manthan**. I
 
 ### 1. Progressive Web App (PWA)
 Access the hosted version directly at:
-**[https://karankpatel05-bit.github.io/navisapp/](https://karankpatel05-bit.github.io/navisapp/)**
+**[https://chaya-git.github.io/navis-updated/](https://chaya-git.github.io/navis-updated/)**
 *Note: Due to browser security policies, insecure WebSocket (`ws://`) connections to local ESP32 units are blocked on the HTTPS version. Use the Native APK for full hardware sync.*
 
 ### 2. Native Android APK (Recommended for Hardware)
