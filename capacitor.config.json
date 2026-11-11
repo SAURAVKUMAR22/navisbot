@@ -1,0 +1,26 @@
+{
+  "appId": "com.robomanthan.navis",
+  "appName": "Navis",
+  "webDir": ".",
+  "android": {
+    "allowMixedContent": true,
+    "captureAllLinks": true
+  },
+  "ios": {
+    "allowsLinkPreview": false,
+    "contentInset": "automatic",
+    "preferredContentMode": "mobile"
+  },
+  "plugins": {
+    "StatusBar": {
+      "backgroundColor": "#080b1a",
+      "style": "DARK"
+    },
+    "SplashScreen": {
+      "launchShowDuration": 2000,
+      "backgroundColor": "#080b1a",
+      "showSpinner": false,
+      "launchAutoHide": true
+    }
+  }
+}

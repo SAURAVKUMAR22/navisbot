@@ -2,9 +2,10 @@
   "name": "navis-app",
   "version": "1.0.0",
   "description": "Navis AI Assistant and Direct ESP32 Controller - Cross Platform Mobile App",
-  "main": "index.html",
+  "main": "backend/server.js",
   "scripts": {
-    "start": "cd backend && node server.js",
+    "start": "node backend/server.js",
+    "postinstall": "cd backend && npm install",
     "cap:sync": "npx cap sync",
     "cap:android": "npx cap open android",
     "cap:ios": "npx cap open ios",
@@ -12,6 +13,13 @@
     "cap:build:ios": "npx cap sync ios"
   },
   "dependencies": {
+    "axios": "^1.18.1",
+    "bcryptjs": "^2.4.3",
+    "cheerio": "^1.2.0",
+    "cors": "^2.8.6",
+    "dotenv": "^16.4.5",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.2",
     "@capacitor/android": "^6.0.0",
     "@capacitor/app": "^6.0.0",
     "@capacitor/core": "^6.0.0",
