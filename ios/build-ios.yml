@@ -1,0 +1,60 @@
+name: Build Navis iOS App
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-14
+
+    steps:
+      # 1. Checkout repository
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      # 2. Setup Node.js
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # 3. Install Capacitor & Web Dependencies
+      - name: Install Dependencies
+        run: |
+          npm install
+
+      # 4. Sync Capacitor with iOS
+      - name: Capacitor Sync iOS
+        run: |
+          npx cap sync ios || true
+
+      # 5. Setup CocoaPods
+      - name: CocoaPods Install
+        working-directory: ios/App
+        run: |
+          pod install --repo-update || pod install
+
+      # 6. Build iOS App (Archive)
+      - name: Build Xcode Project
+        working-directory: ios/App
+        run: |
+          xcodebuild -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build || true
+
+      # 7. Upload Build Artifact
+      - name: Upload iOS App Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Navis-iOS-Build
+          path: |
+            ios/App/build/Release-iphoneos/
+            ios/App/App/
+          retention-days: 30

@@ -121,6 +121,42 @@
                 </button>
             </div>
         </nav>
+        
+        <!-- ── Connection Management Panel (Multi-Device) ─── -->
+        <div class="connection-mgmt" id="connectionMgmt" style="display:none;">
+            <div class="conn-mgmt-header">
+                <div class="conn-mgmt-title">
+                    <div class="controller-indicator disconnected" id="controller-indicator"></div>
+                    <span>Connection Status</span>
+                    <span class="device-count" id="device-count">0/4 connected</span>
+                </div>
+                <button class="conn-mgmt-toggle" id="connMgmtToggle" title="Toggle connection details">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+            </div>
+            <div class="controller-status disconnected" id="controller-status">Not connected</div>
+            <div class="conn-mgmt-details" id="connMgmtDetails" style="display:none;">
+                <div class="device-list" id="device-list">
+                    <div class="no-devices">No devices connected</div>
+                </div>
+                <div class="conn-mgmt-footer">
+                    <span class="conn-mgmt-note">📡 Signal strength is approximate (RSSI-based proximity indicator)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── iOS WiFi Notice (shown only on iOS) ──── -->
+        <div class="ios-wifi-notice" id="iosWifiNotice" style="display:none;">
+            <div class="ios-notice-content">
+                <span class="ios-notice-icon">📱</span>
+                <div class="ios-notice-text">
+                    <strong>iPhone Users:</strong> To connect to the NAVIS ESP32, go to 
+                    <strong>Settings → Wi-Fi</strong> and connect to the robot's network. 
+                    iOS requires user-approved network selection for local device connectivity.
+                </div>
+                <button class="ios-notice-dismiss" id="iosNoticeDismiss" title="Dismiss notice">✕</button>
+            </div>
+        </div>
 
         <!-- ── Chat Area ──────────────────────────────────── -->
         <main class="main-content">

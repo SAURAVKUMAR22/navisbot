@@ -426,3 +426,245 @@
 .wifi-setup-status.error {
     color: var(--red);
 }
+
+
+/* ── Connection Management Panel (Multi-Device) ───────────────── */
+.connection-mgmt {
+    background: var(--surface);
+    border-bottom: 1px solid var(--surface-border);
+    padding: 10px 20px;
+    flex-shrink: 0;
+    transition: all var(--transition);
+}
+
+.conn-mgmt-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.conn-mgmt-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--text-2);
+}
+
+.device-count {
+    font-size: 0.75rem;
+    color: var(--text-3);
+    background: rgba(255,255,255,0.06);
+    padding: 2px 8px;
+    border-radius: 10px;
+}
+
+.conn-mgmt-toggle {
+    background: none;
+    border: none;
+    color: var(--text-3);
+    cursor: pointer;
+    padding: 4px;
+    transition: transform 0.3s ease;
+    display: flex;
+    align-items: center;
+}
+
+.conn-mgmt-toggle:hover {
+    color: var(--text);
+}
+
+.controller-indicator {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    transition: background 0.3s, box-shadow 0.3s;
+}
+
+.controller-indicator.active {
+    background: var(--green);
+    box-shadow: 0 0 8px rgba(52, 211, 153, 0.5);
+}
+
+.controller-indicator.waiting {
+    background: var(--accent);
+    box-shadow: 0 0 8px rgba(247, 147, 30, 0.4);
+    animation: pulse-indicator 2s infinite;
+}
+
+.controller-indicator.disconnected {
+    background: var(--text-3);
+}
+
+@keyframes pulse-indicator {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+.controller-status {
+    font-size: 0.8rem;
+    margin-top: 4px;
+    padding: 2px 0;
+    font-weight: 500;
+}
+
+.controller-status.active {
+    color: var(--green);
+}
+
+.controller-status.waiting {
+    color: var(--accent);
+}
+
+.controller-status.disconnected {
+    color: var(--text-3);
+}
+
+/* Device List */
+.conn-mgmt-details {
+    margin-top: 10px;
+    border-top: 1px solid var(--surface-border);
+    padding-top: 10px;
+}
+
+.device-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.device-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: var(--radius-sm);
+    font-size: 0.82rem;
+}
+
+.device-item.is-me {
+    border-color: rgba(0, 212, 255, 0.3);
+    background: rgba(0, 212, 255, 0.05);
+}
+
+.device-item.is-controller {
+    border-color: rgba(52, 211, 153, 0.3);
+}
+
+.device-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.device-name {
+    font-weight: 500;
+    color: var(--text);
+}
+
+.device-id {
+    font-size: 0.72rem;
+    color: var(--text-3);
+    font-family: monospace;
+}
+
+.device-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.device-signal {
+    font-size: 0.72rem;
+    color: var(--text-3);
+    font-family: monospace;
+}
+
+.device-signal.signal-strong { color: var(--green); }
+.device-signal.signal-medium { color: var(--accent); }
+.device-signal.signal-weak { color: var(--red); }
+
+.device-role {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 10px;
+}
+
+.role-controller {
+    background: rgba(52, 211, 153, 0.15);
+    color: var(--green);
+}
+
+.role-waiting {
+    background: rgba(247, 147, 30, 0.12);
+    color: var(--accent);
+}
+
+.no-devices {
+    text-align: center;
+    color: var(--text-3);
+    font-size: 0.82rem;
+    padding: 12px;
+}
+
+.conn-mgmt-footer {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255,255,255,0.04);
+}
+
+.conn-mgmt-note {
+    font-size: 0.7rem;
+    color: var(--text-3);
+    font-style: italic;
+}
+
+/* ── iOS WiFi Notice ─────────────────────────────────────────── */
+.ios-wifi-notice {
+    background: rgba(0, 122, 255, 0.08);
+    border-bottom: 1px solid rgba(0, 122, 255, 0.2);
+    padding: 10px 20px;
+    flex-shrink: 0;
+}
+
+.ios-notice-content {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.ios-notice-icon {
+    font-size: 1.2rem;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.ios-notice-text {
+    font-size: 0.8rem;
+    color: var(--text-2);
+    line-height: 1.5;
+    flex: 1;
+}
+
+.ios-notice-text strong {
+    color: #007AFF;
+}
+
+.ios-notice-dismiss {
+    background: none;
+    border: none;
+    color: var(--text-3);
+    cursor: pointer;
+    font-size: 1rem;
+    padding: 2px;
+    flex-shrink: 0;
+}
+
+.ios-notice-dismiss:hover {
+    color: var(--text);
+}

@@ -307,6 +307,15 @@ class NavisApp {
             speaking: 0 // 1 = speaking, 0 = idle
         };
 
+        // Multi-Device & Cross-Platform State
+        this.clientId = this.generateClientId();
+        this.sessionToken = null;
+        this.isController = false;
+        this.isWaiting = false;
+        this.connectedDevices = [];
+        this.activeControllerId = null;
+        this.platform = this.detectPlatform();
+
         // Chat state (the AI API key is managed server-side; see backend/)
         this.conversationHistory = [];
 
@@ -595,7 +604,8 @@ class NavisApp {
                 if (this.els.espIpInput) this.els.espIpInput.value = pureIP;
 
                 this.updateConnectionStatus(true);
-                this.sendHardwareState(); // Send initial state
+                // Register with smart multi-device system
+                this.registerWithESP32();
 
                 // Transition UI
                 this.els.connectionOverlay.classList.add('hidden');
@@ -604,12 +614,32 @@ class NavisApp {
                 void this.els.appContainer.offsetWidth;
                 this.els.appContainer.style.opacity = '1';
 
+                // Display multi-device connection management panel
+                const connMgmt = document.getElementById('connectionMgmt');
+                if (connMgmt) connMgmt.style.display = 'block';
+
                 this.toast('ESP32 Connected Successfully', 'success');
                 this.loadTrainingData();
             };
 
+            this.ws.onmessage = (event) => {
+                try {
+                    const msg = JSON.parse(event.data);
+                    this.handleESP32Message(msg);
+                } catch (e) {
+                    console.log('ESP32 raw/legacy message:', event.data);
+                }
+            };
+
             this.ws.onclose = () => {
                 console.log('WebSocket Disconnected');
+                this.sessionToken = null;
+                this.isController = false;
+                this.isWaiting = false;
+                this.connectedDevices = [];
+                this.activeControllerId = null;
+                this.updateControllerUI();
+                this.updateConnectionPanel();
                 this.updateConnectionStatus(false);
             };
 
@@ -656,6 +686,13 @@ class NavisApp {
         if (this.ws) {
             this.ws.close();
         }
+        this.sessionToken = null;
+        this.isController = false;
+        this.isWaiting = false;
+        this.connectedDevices = [];
+        this.activeControllerId = null;
+        this.updateControllerUI();
+        this.updateConnectionPanel();
         this.updateConnectionStatus(false);
     }
 
@@ -711,9 +748,23 @@ class NavisApp {
     /* ── Hardware Sync ────────────────────────────────────── */
     sendHardwareState() {
         if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-            const payload = `${this.hardwareState.eyes},${this.hardwareState.speaking}`;
-            this.ws.send(payload);
-            console.log('Sent to ESP32:', payload);
+            if (this.sessionToken) {
+                // New multi-device JSON protocol with session token
+                const payload = JSON.stringify({
+                    type: 'command',
+                    eyes: this.hardwareState.eyes,
+                    speaking: this.hardwareState.speaking,
+                    clientId: this.clientId,
+                    token: this.sessionToken
+                });
+                this.ws.send(payload);
+                console.log('Sent to ESP32 (JSON):', payload);
+            } else {
+                // Fallback CSV protocol for immediate or legacy compatibility
+                const payload = `${this.hardwareState.eyes},${this.hardwareState.speaking}`;
+                this.ws.send(payload);
+                console.log('Sent to ESP32 (CSV):', payload);
+            }
         }
     }
 
@@ -728,6 +779,204 @@ class NavisApp {
         this.hardwareState.eyes = this.hardwareState.eyes === 1 ? 0 : 1;
         this.sendHardwareState();
         this.toast(this.hardwareState.eyes === 1 ? 'Eyes Opened' : 'Eyes Closed', 'info');
+    }
+
+    /* ── Platform Detection ─────────────────────────────────── */
+    detectPlatform() {
+        const ua = navigator.userAgent || '';
+        if (/android/i.test(ua)) return 'android';
+        if (/iPad|iPhone|iPod/.test(ua) && !window.MSStream) return 'ios';
+        if (window.Capacitor && typeof window.Capacitor.getPlatform === 'function') {
+            return window.Capacitor.getPlatform();
+        }
+        return 'web';
+    }
+
+    /* ── Client ID Generation ──────────────────────────────── */
+    generateClientId() {
+        let id = localStorage.getItem('navis_client_id');
+        if (!id) {
+            id = 'navis_' + Date.now().toString(36) + '_' + Math.random().toString(36).substr(2, 6);
+            localStorage.setItem('navis_client_id', id);
+        }
+        return id;
+    }
+
+    /* ── Multi-Device Registration ─────────────────────────── */
+    registerWithESP32() {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            const msg = JSON.stringify({
+                type: 'register',
+                clientId: this.clientId,
+                platform: this.platform
+            });
+            this.ws.send(msg);
+            console.log('Registered with ESP32 as:', this.clientId);
+        }
+    }
+
+    /* ── Handle Messages from ESP32 ────────────────────────── */
+    handleESP32Message(msg) {
+        if (!msg || !msg.type) return;
+
+        switch (msg.type) {
+            case 'welcome':
+                this.registerWithESP32();
+                break;
+
+            case 'registered':
+                this.sessionToken = msg.sessionToken;
+                this.isController = !!msg.isController;
+                this.isWaiting = !msg.isController;
+                this.updateControllerUI();
+                if (this.isController) {
+                    this.toast('🎮 Connected: You are the active controller.', 'success');
+                    this.sendHardwareState();
+                } else {
+                    this.toast('⏳ Another device is currently controlling the robot. Waiting for controller availability.', 'info');
+                }
+                break;
+
+            case 'status':
+                this.connectedDevices = msg.clients || [];
+                this.activeControllerId = msg.activeController || null;
+                if (this.activeControllerId) {
+                    const wasController = this.isController;
+                    this.isController = (this.activeControllerId === this.clientId);
+                    this.isWaiting = !this.isController;
+                    if (!wasController && this.isController) {
+                        this.updateControllerUI();
+                    }
+                }
+                this.updateConnectionPanel();
+                break;
+
+            case 'controlGranted':
+                this.isController = true;
+                this.isWaiting = false;
+                if (msg.sessionToken) this.sessionToken = msg.sessionToken;
+                this.updateControllerUI();
+                this.toast('🎮 Control transferred successfully! You are now the active controller.', 'success');
+                this.sendHardwareState();
+                break;
+
+            case 'controlRevoked':
+                this.isController = false;
+                this.isWaiting = true;
+                this.updateControllerUI();
+                const reasons = {
+                    'outOfRange': '📡 Controller moved out of range. Handing over control.',
+                    'disconnected': '🔌 Controller disconnected.',
+                    'replaced': '🔄 Control transferred to another device.'
+                };
+                this.toast(reasons[msg.reason] || '⚠️ Control transferred.', 'info');
+                break;
+
+            case 'controllerChanged':
+                this.activeControllerId = msg.newController;
+                this.updateConnectionPanel();
+                if (msg.newController === this.clientId) {
+                    this.isController = true;
+                    this.isWaiting = false;
+                    this.updateControllerUI();
+                } else {
+                    this.isController = false;
+                    this.isWaiting = true;
+                    this.updateControllerUI();
+                }
+                break;
+
+            case 'commandRejected':
+                console.warn('ESP32 Command rejected:', msg.reason);
+                if (msg.reason === 'notController') {
+                    this.isController = false;
+                    this.isWaiting = true;
+                    this.updateControllerUI();
+                    this.toast('⚠️ Command ignored: Another device is currently controlling the robot.', 'info');
+                }
+                break;
+
+            case 'error':
+                console.error('ESP32 error message:', msg.message);
+                this.toast(`⚠️ ${msg.message}`, 'error');
+                break;
+
+            default:
+                console.log('ESP32 message:', msg);
+        }
+    }
+
+    /* ── Update Controller Status UI ───────────────────────── */
+    updateControllerUI() {
+        const statusEl = document.getElementById('controller-status');
+        const indicatorEl = document.getElementById('controller-indicator');
+
+        if (statusEl) {
+            if (this.isController) {
+                statusEl.textContent = 'You are the active controller.';
+                statusEl.className = 'controller-status active';
+            } else if (this.isWaiting) {
+                statusEl.textContent = 'Another device is currently controlling the robot. Waiting for controller availability.';
+                statusEl.className = 'controller-status waiting';
+            } else {
+                statusEl.textContent = 'Not connected';
+                statusEl.className = 'controller-status disconnected';
+            }
+        }
+
+        if (indicatorEl) {
+            indicatorEl.className = 'controller-indicator ' +
+                (this.isController ? 'active' : this.isWaiting ? 'waiting' : 'disconnected');
+        }
+
+        const tagline = document.querySelector('.brand-tagline');
+        if (tagline && this.isConnected) {
+            if (this.isController) {
+                tagline.textContent = '🎮 Active Controller';
+                tagline.style.color = '#34d399';
+            } else if (this.isWaiting) {
+                tagline.textContent = '⏳ Waiting for Control';
+                tagline.style.color = '#f7931e';
+            } else {
+                tagline.textContent = 'ESP32 Controller Active';
+                tagline.style.color = '';
+            }
+        }
+    }
+
+    /* ── Update Connection Panel ──────────────────────────── */
+    updateConnectionPanel() {
+        const panel = document.getElementById('device-list');
+        if (!panel) return;
+
+        if (!this.connectedDevices || this.connectedDevices.length === 0) {
+            panel.innerHTML = '<div class="no-devices">No devices connected</div>';
+            return;
+        }
+
+        panel.innerHTML = this.connectedDevices.map(dev => {
+            const isMe = dev.clientId === this.clientId;
+            const isCtrl = !!dev.isController;
+            const rssiVal = dev.rssi;
+            const rssiStr = (rssiVal && rssiVal !== 0) ? `${rssiVal} dBm` : 'Connected';
+            const rssiClass = (!rssiVal || rssiVal === 0) ? '' : rssiVal > -60 ? 'signal-strong' : rssiVal > -75 ? 'signal-medium' : 'signal-weak';
+
+            return `<div class="device-item ${isMe ? 'is-me' : ''} ${isCtrl ? 'is-controller' : ''}">
+                <div class="device-info">
+                    <span class="device-name">${isMe ? '📱 This Device' : '📱 Connected Phone'}</span>
+                    <span class="device-id">${dev.clientId ? dev.clientId.substring(0, 16) : 'Client'}</span>
+                </div>
+                <div class="device-status">
+                    <span class="device-signal ${rssiClass}">${rssiStr}</span>
+                    <span class="device-role ${isCtrl ? 'role-controller' : 'role-waiting'}">${isCtrl ? '🎮 Controller' : '⏳ Waiting'}</span>
+                </div>
+            </div>`;
+        }).join('');
+
+        const countEl = document.getElementById('device-count');
+        if (countEl) {
+            countEl.textContent = `${this.connectedDevices.length}/4 connected`;
+        }
     }
 
     /* ── TTS Init ────────── */
@@ -1288,6 +1537,39 @@ class NavisApp {
 
         // Auto-resize
         if (this.els.userInput) this.els.userInput.addEventListener('input', () => this.autoResize());
+
+        // Multi-device connection panel toggle
+        const connToggle = document.getElementById('connMgmtToggle');
+        const connDetails = document.getElementById('connMgmtDetails');
+        if (connToggle && connDetails) {
+            connToggle.addEventListener('click', () => {
+                const isOpen = connDetails.style.display !== 'none';
+                connDetails.style.display = isOpen ? 'none' : 'block';
+                connToggle.style.transform = isOpen ? '' : 'rotate(180deg)';
+            });
+        }
+
+        // iOS Wi-Fi notice dismiss
+        const iosNotice = document.getElementById('iosWifiNotice');
+        const iosDismiss = document.getElementById('iosNoticeDismiss');
+        if (iosDismiss && iosNotice) {
+            iosDismiss.addEventListener('click', () => {
+                iosNotice.style.display = 'none';
+                localStorage.setItem('navis_ios_notice_dismissed', 'true');
+            });
+        }
+
+        // Display iOS notice automatically if running on iOS
+        if (this.platform === 'ios' && !localStorage.getItem('navis_ios_notice_dismissed')) {
+            if (iosNotice) iosNotice.style.display = 'block';
+        }
+
+        // Keepalive ping for multi-device RSSI and timeout tracking
+        setInterval(() => {
+            if (this.ws && this.ws.readyState === WebSocket.OPEN && this.clientId) {
+                this.ws.send(JSON.stringify({ type: 'ping', clientId: this.clientId }));
+            }
+        }, 5000);
     }
 
     autoResize() {
