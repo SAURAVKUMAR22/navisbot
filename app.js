@@ -339,12 +339,6 @@ class NavisApp {
         const savedIP = localStorage.getItem('esp32_ip');
         if (savedIP && this.els.espIpInput) this.els.espIpInput.value = savedIP;
 
-        // If we have a saved IP, show the found result immediately
-        if (savedIP) {
-            if (this.els.espIpInput) this.els.espIpInput.value = savedIP;
-            this.showDiscoveredDevice(savedIP, '');
-        }
-
         // Auto-discover and connect on app startup
         setTimeout(() => {
             if (!this.isConnected) {
@@ -572,14 +566,8 @@ class NavisApp {
             return;
         }
 
-        // If IP is present, show "Navis Found!" on that IP, then connect!
-        this.showDiscoveredDevice(ip, -50);
-        this.setDiscoverStatus(`Navis found at ${ip}! Connecting...`, 'success');
-        this.toast(`🤖 Navis Found at ${ip}! Connecting...`, 'success');
-
-        setTimeout(() => {
-            this._doWebSocketConnect(ip);
-        }, 1000);
+        this.setDiscoverStatus(`Connecting to ${ip}...`, 'scanning');
+        this._doWebSocketConnect(ip);
     }
 
     _doWebSocketConnect(ip) {
@@ -740,9 +728,13 @@ class NavisApp {
     }
 
     showConnectionError(msg) {
+        if (location.protocol === 'https:') {
+            msg = 'Connection failed. Browser HTTPS blocks local robot links. Tap "Skip ESP32 (Chat Only)" below to start chatting.';
+        }
         this.els.connectionStatus.textContent = msg;
         this.els.connectionStatus.className = 'status-text error';
         this.els.connectBtn.disabled = false;
+        if (this.els.discoverResult) this.els.discoverResult.style.display = 'none';
     }
 
     /* ── Hardware Sync ────────────────────────────────────── */
