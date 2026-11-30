@@ -252,6 +252,7 @@ class NavisApp {
             // Connection UI Elements
             connectionOverlay: document.getElementById('connection-overlay'),
             espIpInput: document.getElementById('esp-ip'),
+            cloudConnectBtn: document.getElementById('cloud-connect-btn'),
             connectBtn: document.getElementById('connect-btn'),
             skipBtn: document.getElementById('skip-btn'),
             disconnectBtn: document.getElementById('disconnect-btn'),
@@ -549,6 +550,74 @@ class NavisApp {
         if (!this.els.discoverStatus) return;
         this.els.discoverStatus.textContent = msg;
         this.els.discoverStatus.className = 'discover-status' + (type ? ` ${type}` : '');
+    }
+
+    /* ── Cloud WebSocket Relay (24/7 Anywhere) ────────── */
+    connectCloudRelay() {
+        if (this.isConnected && this.ws) {
+            this.ws.close();
+            return;
+        }
+
+        const backendBase = (window.NAVIS_CONFIG && window.NAVIS_CONFIG.BACKEND_URL) || 'https://navis-backend-fawn.onrender.com';
+        let wsUrl = backendBase.replace(/^https:\/\//, 'wss://').replace(/^http:\/\//, 'ws://');
+        if (!wsUrl.startsWith('ws://') && !wsUrl.startsWith('wss://')) {
+            wsUrl = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host;
+        }
+        wsUrl += '/ws?role=controller';
+
+        this.els.connectionStatus.textContent = 'Connecting to Cloud Relay...';
+        this.els.connectionStatus.className = 'status-text';
+        if (this.els.cloudConnectBtn) this.els.cloudConnectBtn.disabled = true;
+
+        try {
+            this.ws = new WebSocket(wsUrl);
+
+            this.ws.onopen = () => {
+                console.log('Cloud Relay WebSocket Connected to:', wsUrl);
+                this.updateConnectionStatus(true);
+                this.isCloudRelay = true;
+
+                // Transition UI
+                this.els.connectionOverlay.classList.add('hidden');
+                this.els.appContainer.style.display = 'flex';
+                void this.els.appContainer.offsetWidth;
+                this.els.appContainer.style.opacity = '1';
+
+                this.toast('☁️ Connected to Cloud Relay', 'success');
+                this.loadTrainingData();
+                this.sendHardwareState();
+            };
+
+            this.ws.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    if (data.type === 'robot_status') {
+                        if (data.connected) {
+                            this.toast('🤖 Robot hardware is ONLINE via Cloud!', 'success');
+                        } else {
+                            this.toast('⚠️ Robot hardware is currently offline in cloud.', 'info');
+                        }
+                    }
+                } catch (e) {}
+            };
+
+            this.ws.onclose = () => {
+                console.log('Cloud Relay Disconnected');
+                this.updateConnectionStatus(false);
+                if (this.els.cloudConnectBtn) this.els.cloudConnectBtn.disabled = false;
+            };
+
+            this.ws.onerror = (err) => {
+                console.error('Cloud Relay Error:', err);
+                this.showConnectionError('Cloud Relay connection error.');
+                if (this.els.cloudConnectBtn) this.els.cloudConnectBtn.disabled = false;
+            };
+        } catch (e) {
+            console.error('Failed to init Cloud Relay:', e);
+            this.showConnectionError('Failed to initialize Cloud Relay.');
+            if (this.els.cloudConnectBtn) this.els.cloudConnectBtn.disabled = false;
+        }
     }
 
     /* ── WebSocket Connection ────────────────────────────── */
@@ -1454,6 +1523,7 @@ class NavisApp {
         };
 
         // Connection Events
+        if (this.els.cloudConnectBtn) this.els.cloudConnectBtn.addEventListener('click', () => { unlockAudio(); this.connectCloudRelay(); });
         if (this.els.connectBtn) this.els.connectBtn.addEventListener('click', () => { unlockAudio(); this.connectESP32(); });
         if (this.els.skipBtn) this.els.skipBtn.addEventListener('click', () => { unlockAudio(); this.skipESP32(); });
         if (this.els.disconnectBtn) this.els.disconnectBtn.addEventListener('click', () => this.disconnectESP32());

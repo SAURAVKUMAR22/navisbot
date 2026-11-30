@@ -29,6 +29,7 @@
 #include <Preferences.h>
 #include <WebServer.h>
 #include <WebSocketsServer.h>  // Install via Library Manager: "WebSockets" by Markus Sattler
+#include <WebSocketsClient.h>  // Cloud Relay Client (24/7 anywhere)
 #include <WiFi.h>
 #include "esp_wifi.h"          // For esp_wifi_ap_get_sta_list() RSSI measurement
 
@@ -78,6 +79,7 @@ String savedPassword = "";
 // ── Servers ───────────────────────────────────────────────────
 WebServer httpServer(80);   // Captive portal + REST endpoints
 WebSocketsServer webSocket = WebSocketsServer(81);
+WebSocketsClient cloudClient; // Cloud Relay WebSocket Client (24/7)
 DNSServer dnsServer;
 
 // ── Pin Definitions ───────────────────────────────────────────
@@ -816,6 +818,34 @@ int parseField(const String &str, int fieldIndex) {
   return -1;
 }
 
+// ── Cloud WebSocket Relay Event Handler (24/7 anywhere) ──────
+void cloudWebSocketEvent(WStype_t type, uint8_t *payload, size_t length) {
+  switch (type) {
+    case WStype_DISCONNECTED:
+      Serial.println("[CloudRelay] Disconnected from Navis Cloud Relay");
+      break;
+    case WStype_CONNECTED:
+      Serial.println("[CloudRelay] 🤖 Connected to Navis Cloud Relay (24/7)!");
+      digitalWrite(PIN_LED, HIGH);
+      break;
+    case WStype_TEXT: {
+      String line = String((char *)payload);
+      line.trim();
+      Serial.printf("[CloudRelay] Received: %s\n", line.c_str());
+      int eyes = parseField(line, 0);
+      int speaking = parseField(line, 1);
+      if ((eyes == 0 || eyes == 1) && (speaking == 0 || speaking == 1)) {
+        applyState(eyes, speaking);
+        lastPacketTime = millis();
+        wsConnected = true;
+      }
+      break;
+    }
+    default:
+      break;
+  }
+}
+
 // ══════════════════════════════════════════════════════════════
 //  JSON COMMAND PROCESSING — handles the new JSON protocol
 // ══════════════════════════════════════════════════════════════
@@ -1340,6 +1370,12 @@ void startSTAMode() {
   webSocket.onEvent(webSocketEvent);
   Serial.println("WebSocket server started on port 81");
 
+  // Connect outward to 24/7 Navis Cloud Relay (SSL)
+  cloudClient.beginSSL("navis-backend-fawn.onrender.com", 443, "/ws?role=robot");
+  cloudClient.onEvent(cloudWebSocketEvent);
+  cloudClient.setReconnectInterval(5000);
+  Serial.println("Cloud Relay client connecting: wss://navis-backend-fawn.onrender.com/ws?role=robot");
+
   // Start HTTP server for utility endpoints
 
   // Lightweight discovery endpoint — app pings this to find the ESP32
@@ -1507,6 +1543,7 @@ void loop() {
 
   // ── STA MODE: Normal operation ──────────────────────────────
   webSocket.loop();
+  cloudClient.loop();
 
   // ── Per-client timeout check ────────────────────────────────
   // If the active controller hasn't sent any command within TIMEOUT_MS,
